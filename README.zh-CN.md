@@ -52,7 +52,7 @@ dsh plugin add /path/to/dsh-familiar
 
 记忆分三层，按优先级注入：
 
-1. **常驻画像（`profile.md`）** —— 约 300 字的核心画像，每次会话都带。有字数上限（默认 500），注入时标题标出占用比例。按会话冻结，手改要等新会话才生效，这样不会打断提示缓存。
+1. **常驻画像（`profile.md`）** —— 约 300 字的核心画像，每次会话都带。有字数上限（默认 1500），注入时标题标出占用比例。按会话冻结，手改要等新会话才生效，这样不会打断提示缓存。
 2. **事实库（`facts.jsonl`）** —— 沉淀下来的偏好、纠错、项目细节，每条带分类和来源。按话题关键词匹配召回，本地打分，不调模型不查库，没命中就什么都不注入。
 3. **历史会话原文** —— 事实不够用时，通过 DSH 全文索引从真实对话里取片段补充细节。拿的是原文，不是模型写的摘要。
 
@@ -66,7 +66,7 @@ dsh plugin add /path/to/dsh-familiar
 |---|---|---|
 | `autoInject` | `true` | 静默自动召回开关 |
 | `injectBudgetChars` | `1100` | 单次注入字数硬上限 |
-| `profileMaxChars` | `500` | 常驻画像字数上限 |
+| `profileMaxChars` | `1500` | 常驻画像字数上限 |
 | `injectCorrectionSlots` | `2` | 纠错类记忆的保底注入名额 |
 | `autoExtract` | `true` | 回合结束后自动抽取 |
 | `memoryDir` | `$DSH_PROFILE_DIR/memory` | 记忆文件存放目录 |
@@ -155,7 +155,7 @@ MIT
 
 日期比较在代码里做：新事实按定义更晚，模型不算「距今多少天」。
 
-抽取时会把最近已有的几条事实（上限 `extractKnownMaxChars`）一并给模型看，让它分得清「已经记过」和「新的」；提示词里明确排除了任务进度和只在本次对话里有意义的内容。
+抽取时会把最近已有的几条事实（上限 `extractKnownMaxChars`）一并给模型看，让它分得清「已经记过」和「新的」。自动抽取只读用户这个回合说的话，不读助手自己的消息，而且只限于关于用户本人的四类：身份与环境、偏好、用户纠正过的做法、长期约定。任务规格、参数、进度、实现细节不走自动抽取，模型觉得值得记就用 `memory_remember` 主动写。大多数回合什么都不抽。
 
 没有候选时不发模型调用。模型不可用或某条候选没有得到判定时，本地先精确匹配，再用保守的 4-gram 重叠率兜底（至少 `0.75`，且文本长度差不超过 15%），只在相同类别内生效。模型明确判为 `unrelated` 时尊重该判定。这样更倾向保留补充信息，不误删独立事实。
 
@@ -215,12 +215,12 @@ MIT
 | `injectMaxFacts` | `4` | 单次最多几条事实 |
 | `injectCorrectionSlots` | `2` | 纠错类保底名额，0 关闭 |
 | `cardScoreThreshold` | `0.30` | 会话卡匹配阈值 |
-| `profileMaxChars` | `500` | 画像上限 |
+| `profileMaxChars` | `1500` | 画像上限 |
 | `maintainThreshold` | `120` | 触发维护报告的事实数 |
 | `autoConsolidate` | `true` | 写入前过合并 |
 | `autoExtract` | `true` | 回合结束抽取 |
 | `extractProvider` / `extractModel` | 宿主默认 | 抽取与合并用的模型 |
-| `extractMaxChars` / `extractMaxFacts` | `6000` / `3` | 抽取输入输出上限 |
+| `extractMaxChars` / `extractMaxFacts` | `6000` / `1` | 抽取输入输出上限（大多数回合不抽） |
 | `extractKnownMaxChars` | `3000` | 抽取时给模型看的已有事实字符上限 |
 | `indexLimit` / `indexTtlMs` | `400` / `300000` | 会话索引规模与刷新间隔 |
 | `maxEvidenceSessions` / `maxSnippetsPerSession` / `snippetChars` | `2` / `3` / `200` | 召回证据形态 |

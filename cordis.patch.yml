@@ -8,7 +8,7 @@
         injectBudgetChars: 1100
         cardScoreThreshold: 0.30
         indexLimit: 400
-        profileMaxChars: 500
+        profileMaxChars: 1500
         injectMaxFacts: 4
         injectCorrectionSlots: 2
         maintainThreshold: 120

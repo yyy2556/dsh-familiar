@@ -52,7 +52,7 @@ To manage memory explicitly:
 
 Memory comes in three layers, injected by priority:
 
-1. **Profile (`profile.md`)** — about 300 characters of core context, carried into every session. Capped (default 500 chars), with the occupancy shown in the injected heading. Frozen per session: hand edits reload when a new session starts, so the prompt prefix cache stays intact.
+1. **Profile (`profile.md`)** — about 300 characters of core context, carried into every session. Capped (default 1500 chars), with the occupancy shown in the injected heading. Frozen per session: hand edits reload when a new session starts, so the prompt prefix cache stays intact.
 2. **Fact store (`facts.jsonl`)** — accumulated preferences, corrections, and project details, each tagged with a category and a source. Recall is decided by local keyword scoring — no model call, no database. No hit, no injection.
 3. **Original session history** — when facts are not enough, snippets are pulled from real conversations through DSH's full-text index. Original text, not model-written summaries.
 
@@ -66,7 +66,7 @@ Set under the `remember` row in the plugin page, or in the profile's `cordis.pat
 |---|---|---|
 | `autoInject` | `true` | silent auto-recall on/off |
 | `injectBudgetChars` | `1100` | hard cap per injection |
-| `profileMaxChars` | `500` | profile cap |
+| `profileMaxChars` | `1500` | profile cap |
 | `injectCorrectionSlots` | `2` | reserved slots for corrections |
 | `autoExtract` | `true` | extract at end of turn |
 | `memoryDir` | `$DSH_PROFILE_DIR/memory` | data directory |
@@ -156,7 +156,7 @@ Two rules constrain the merge:
 
 Date comparison happens in code: new facts are later by definition, so the model never does "how many days ago" arithmetic.
 
-The extractor sees the most recent existing facts (up to `extractKnownMaxChars`) alongside the transcript, so it can tell "already recorded" from "new", and it is told to leave out task progress and anything that only matters within the current conversation.
+The extractor sees the most recent existing facts (up to `extractKnownMaxChars`) alongside the transcript, so it can tell "already recorded" from "new". It only reads what the user said in this turn, not the assistant's own messages, and is restricted to four kinds of facts about the user: identity and environment, preferences, corrections the user made, and standing agreements. Task specs, parameters, progress, and implementation details are not auto-extracted; the model records those with `memory_remember` when it judges them worth keeping. Most turns extract nothing.
 
 No candidates, no model call. If the model is unavailable or leaves a candidate undecided, local dedup checks exact matches and then conservative 4-gram overlap (at least `0.75`, with text lengths within 15%). It only applies to the same category; an explicit `unrelated` decision is respected. This favors keeping extra detail over discarding a distinct fact.
 
@@ -216,12 +216,12 @@ The report changes nothing.
 | `injectMaxFacts` | `4` | max facts per injection |
 | `injectCorrectionSlots` | `2` | reserved correction slots, 0 disables |
 | `cardScoreThreshold` | `0.30` | session-card match threshold |
-| `profileMaxChars` | `500` | profile cap |
+| `profileMaxChars` | `1500` | profile cap |
 | `maintainThreshold` | `120` | fact count that triggers a maintenance report |
 | `autoConsolidate` | `true` | run the merge pass before writing |
 | `autoExtract` | `true` | extract at end of turn |
 | `extractProvider` / `extractModel` | host default | model used for extraction and merging |
-| `extractMaxChars` / `extractMaxFacts` | `6000` / `3` | extraction input/output caps |
+| `extractMaxChars` / `extractMaxFacts` | `6000` / `1` | extraction input/output caps |
 | `extractKnownMaxChars` | `3000` | how many existing facts the extractor is shown, in characters |
 | `indexLimit` / `indexTtlMs` | `400` / `300000` | session index size and refresh interval |
 | `maxEvidenceSessions` / `maxSnippetsPerSession` / `snippetChars` | `2` / `3` / `200` | recall evidence shape |

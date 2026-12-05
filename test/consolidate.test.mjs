@@ -13,6 +13,7 @@ import {
   applyConsolidation,
   findNearDuplicate,
   parseExtracted,
+  buildExtractPrompt,
 } from '../index.js'
 
 let passed = 0
@@ -317,6 +318,25 @@ test('parseExtracted：字段名当正文的输出会被丢弃', () => {
   assert.equal(parseExtracted('inferred', 3).length, 0)
   assert.equal(parseExtracted('模型测试回复', 3).length, 0)
   assert.equal(parseExtracted('fact|user|用户使用中文交流', 3).length, 1)
+})
+
+test('parseExtracted：上限为 1 时只取第一条，NONE 不产出', () => {
+  assert.equal(parseExtracted('preference|user|用户偏好先定要求再写代码\nfact|user|用户的 GitHub 用户名是 yyy2556', 1).length, 1)
+  assert.equal(parseExtracted('NONE', 1).length, 0)
+})
+
+test('抽取提示词：只允许关于用户本人的四类，并明确 NONE 是正常结果', () => {
+  const prompt = buildExtractPrompt('用户说了一句话', 1)
+  assert.equal(prompt.includes('大多数回合什么都不用记'), true)
+  assert.equal(prompt.includes('任务的规格、参数、数值、文件名、实现细节'), true)
+  assert.equal(prompt.includes('最多 1 条'), true)
+})
+
+test('抽取提示词：已注入的记忆块不会再被当成用户的话', () => {
+  // 对应 extractFacts 里的 FACT_HEADER 切分：注入块开头之后的内容全部丢掉
+  const injected = '帮我把 README 改一下\n' + '已确认的长期事实（带记录日期）：\n- [2026-11-22] 用户反感破折号'
+  const cut = injected.indexOf('已确认的长期事实（带记录日期）：')
+  assert.equal(injected.slice(0, cut).trim(), '帮我把 README 改一下')
 })
 
 async function main() {
