@@ -156,7 +156,9 @@ Two rules constrain the merge:
 
 Date comparison happens in code: new facts are later by definition, so the model never does "how many days ago" arithmetic.
 
-The extractor sees the most recent existing facts (up to `extractKnownMaxChars`) alongside the transcript, so it can tell "already recorded" from "new". It only reads what the user said in this turn, not the assistant's own messages, and is restricted to four kinds of facts about the user: identity and environment, preferences, corrections the user made, and standing agreements. Task specs, parameters, progress, and implementation details are not auto-extracted; the model records those with `memory_remember` when it judges them worth keeping. Most turns extract nothing.
+The extractor sees the most recent existing facts (up to `extractKnownMaxChars`) alongside the user's messages, so it can tell "already recorded" from "new". It only reads what the user said, not the assistant's own messages, and is restricted to four kinds of facts about the user: identity and environment, preferences, corrections the user made, and standing agreements. Every candidate must trace back to something the user actually said; the prompt forbids inferring traits from topic or tone, and lists task specs, progress, one-off requests, and negative claims about tools as things not to record. The default answer is NONE.
+
+Extraction runs once per `extractMinMessages` user messages (default 6), not on every turn. Messages are held until the batch is full; if the user says "remember" or "always", the batch is extracted immediately. Task specs, parameters, progress, and implementation details are never auto-extracted; the model records those with `memory_remember` when it judges them worth keeping.
 
 No candidates, no model call. If the model is unavailable or leaves a candidate undecided, local dedup checks exact matches and then conservative 4-gram overlap (at least `0.75`, with text lengths within 15%). It only applies to the same category; an explicit `unrelated` decision is respected. This favors keeping extra detail over discarding a distinct fact.
 
@@ -222,6 +224,7 @@ The report changes nothing.
 | `autoExtract` | `true` | extract at end of turn |
 | `extractProvider` / `extractModel` | host default | model used for extraction and merging |
 | `extractMaxChars` / `extractMaxFacts` | `6000` / `1` | extraction input/output caps |
+| `extractMinMessages` | `6` | user messages to accumulate before one extraction call |
 | `extractKnownMaxChars` | `3000` | how many existing facts the extractor is shown, in characters |
 | `indexLimit` / `indexTtlMs` | `400` / `300000` | session index size and refresh interval |
 | `maxEvidenceSessions` / `maxSnippetsPerSession` / `snippetChars` | `2` / `3` / `200` | recall evidence shape |

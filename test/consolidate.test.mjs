@@ -14,6 +14,7 @@ import {
   findNearDuplicate,
   parseExtracted,
   buildExtractPrompt,
+  extractionDue,
 } from '../index.js'
 
 let passed = 0
@@ -325,11 +326,20 @@ test('parseExtracted：上限为 1 时只取第一条，NONE 不产出', () => {
   assert.equal(parseExtracted('NONE', 1).length, 0)
 })
 
-test('抽取提示词：只允许关于用户本人的四类，并明确 NONE 是正常结果', () => {
+test('抽取提示词：默认不记，并要求每条能指回用户原话', () => {
   const prompt = buildExtractPrompt('用户说了一句话', 1)
-  assert.equal(prompt.includes('大多数回合什么都不用记'), true)
+  assert.equal(prompt.includes('默认答案是不记'), true)
+  assert.equal(prompt.includes('能指回用户原话'), true)
+  assert.equal(prompt.includes('不能从话题、语气、用的工具去推断'), true)
   assert.equal(prompt.includes('任务的规格、参数、数值、文件名、实现细节'), true)
-  assert.equal(prompt.includes('最多 1 条'), true)
+  assert.equal(prompt.includes('对某个工具或功能的负面断言'), true)
+  assert.equal(prompt.includes('只提过一次的偏好，不能当成固定习惯'), true)
+})
+
+test('抽取提示词：上限 1 时输出是单行，不是列表', () => {
+  const prompt = buildExtractPrompt('用户说了一句话', 1)
+  assert.equal(prompt.includes('只输出一行'), true)
+  assert.equal(prompt.includes('最多 1 行'), false)
 })
 
 test('抽取提示词：已注入的记忆块不会再被当成用户的话', () => {
@@ -337,6 +347,44 @@ test('抽取提示词：已注入的记忆块不会再被当成用户的话', ()
   const injected = '帮我把 README 改一下\n' + '已确认的长期事实（带记录日期）：\n- [2026-11-22] 用户反感破折号'
   const cut = injected.indexOf('已确认的长期事实（带记录日期）：')
   assert.equal(injected.slice(0, cut).trim(), '帮我把 README 改一下')
+})
+
+// ---------------------------------------------------------------------------
+// 批量抽取：攒够 N 条用户消息再抽一次
+// ---------------------------------------------------------------------------
+
+const msg = (text) => ({ seq: 1, text })
+
+test('批量抽取：不够 N 条且没有明确信号时先不抽', () => {
+  const batch = [msg('帮我把 README 改一下'), msg('再改一下标题'), msg('字体也换一下')]
+  assert.equal(extractionDue(batch, 6), false)
+})
+
+test('批量抽取：攒够 N 条就抽', () => {
+  const batch = Array.from({ length: 6 }, (_, i) => msg('第 ' + i + ' 条消息'))
+  assert.equal(extractionDue(batch, 6), true)
+})
+
+test('批量抽取：用户说"记住"时不等批次', () => {
+  assert.equal(extractionDue([msg('记住，我不用 PowerShell 改文件')], 6), true)
+})
+
+test('批量抽取：用户说"记下来"时不等批次', () => {
+  assert.equal(extractionDue([msg('这个坑记下来，下次别再踩')], 6), true)
+})
+
+test('批量抽取：英文的 remember / from now on 也算明确信号', () => {
+  assert.equal(extractionDue([msg('Remember to always answer in Chinese')], 6), true)
+  assert.equal(extractionDue([msg('From now on use pnpm')], 6), true)
+})
+
+test('批量抽取："以后"不算明确信号，交给批次兜底', () => {
+  assert.equal(extractionDue([msg('以后提交前先自查一遍')], 6), false)
+  assert.equal(extractionDue([msg('以后有机会再试试那个库')], 6), false)
+})
+
+test('批量抽取：没有新消息时不算到期', () => {
+  assert.equal(extractionDue([], 6), false)
 })
 
 async function main() {
